@@ -10,6 +10,8 @@
  * ---------------------------------------------------------------
  */
 
+type UtilRequiredKeys<T, K extends keyof T> = Omit<T, K> & Required<Pick<T, K>>;
+
 export enum StateTerritoryCode {
   AL = "AL",
   AK = "AK",
@@ -484,6 +486,8 @@ export interface Alert {
   description?: string;
   /** The text describing the recommended action to be taken by recipients of the alert message. */
   instruction?: string | null;
+  /** The text note accompanying the alert message. Per CAP spec, this should accompany alerts with a status of "Test". */
+  note?: string | null;
   /**
    * The code denoting the type of action recommended for the target audience.
    * This corresponds to responseType in the CAP specification.
@@ -515,6 +519,16 @@ export interface Alert {
   eventCode?: Record<string, any[]>;
 }
 
+export interface ActiveAlertCollection {
+  /** A title describing the alert collection */
+  title?: string;
+  /**
+   * The last time a change occurred to this collection
+   * @format date-time
+   */
+  updated?: string;
+}
+
 export interface AlertCollection {
   /** A title describing the alert collection */
   title?: string;
@@ -527,6 +541,17 @@ export interface AlertCollection {
   pagination?: PaginationInfo;
 }
 
+export type ActiveAlertCollectionGeoJson = GeoJsonFeatureCollection & {
+  features?: {
+    /**
+     * An object representing a public alert message.
+     * Unless otherwise noted, the fields in this object correspond to the National Weather Service CAP v1.2 specification, which extends the OASIS Common Alerting Protocol (CAP) v1.2 specification and USA Integrated Public Alert and Warning System (IPAWS) Profile v1.0. Refer to this documentation for more complete information.
+     * http://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html http://docs.oasis-open.org/emergency/cap/v1.2/ipaws-profile/v1.0/cs01/cap-v1.2-ipaws-profile-cs01.html https://vlab.noaa.gov/web/nws-common-alerting-protocol/cap-documentation
+     */
+    properties?: Alert;
+  }[];
+} & ActiveAlertCollection;
+
 export type AlertCollectionGeoJson = GeoJsonFeatureCollection & {
   features?: {
     /**
@@ -537,6 +562,11 @@ export type AlertCollectionGeoJson = GeoJsonFeatureCollection & {
     properties?: Alert;
   }[];
 } & AlertCollection;
+
+export type ActiveAlertCollectionJsonLd = ActiveAlertCollection & {
+  "@context"?: JsonLdContext;
+  "@graph"?: Alert[];
+};
 
 export type AlertCollectionJsonLd = AlertCollection & {
   "@context"?: JsonLdContext;
@@ -605,6 +635,55 @@ export interface AlertAtomFeed {
 
 /** State/territory codes and marine area codes */
 export type AreaCode = StateTerritoryCode | MarineAreaCode;
+
+/** An object representing sunrise, sunset, and twilight information for a location. */
+export interface AstronomicalData {
+  /**
+   * The timestamp of sunrise, defined as when the sun angle is 90°35' from vertical.
+   * @format date-time
+   */
+  sunrise?: string | null;
+  /**
+   * The timestamp of sunset, defined as when the sun angle is 90°35' from vertical.
+   * @format date-time
+   */
+  sunset?: string | null;
+  /**
+   * The timestamp when the sun reaches its zenith.
+   * @format date-time
+   */
+  transit?: string | null;
+  /**
+   * The timestamp of the onset of civil twilight, defined as when the sun angle is 96° from vertical. This is the beginning of civil dawn and lasts until sunrise.
+   * @format date-time
+   */
+  civilTwilightBegin?: string | null;
+  /**
+   * The timestamp of the end of civil twilight, defined as when the sun angle is 96° from vertical. This is the end of civil dusk, which begins at sunset.
+   * @format date-time
+   */
+  civilTwilightEnd?: string | null;
+  /**
+   * The timestamp of the onset of nautical twilight, defined as when the sun angle is 102° from vertical. This is the beginning of nautical dawn and lasts until the civil dawn.
+   * @format date-time
+   */
+  nauticalTwilightBegin?: string | null;
+  /**
+   * The timestamp of the end of nautical twilight, defined as when the sun angle is 102° from vertical. This is the end of nautical dusk, which begins at the end of civil twilight.
+   * @format date-time
+   */
+  nauticalTwilightEnd?: string | null;
+  /**
+   * The timestamp of the onset of astronomical twilight, defined as when the sun angle is 108° from vertical. This is the beginning of astronomical dawn and lasts until the nautical dawn.
+   * @format date-time
+   */
+  astronomicalTwilightBegin?: string | null;
+  /**
+   * The timestamp of the end of astronomical twilight, defined as when the sun angle is 108° from vertical. This is the end of astronomical dusk, which begins at the end of nautical twilight.
+   * @format date-time
+   */
+  astronomicalTwilightEnd?: string | null;
+}
 
 /**
  * ATSU Identifier
@@ -756,6 +835,7 @@ export type GeoJsonPolygon = GeoJsonCoordinate[][];
  * * windGust
  * * weather
  * * hazards: Watch and advisory products in effect
+ * * heatRisk
  * * probabilityOfPrecipitation
  * * quantitativePrecipitation
  * * iceAccumulation
@@ -855,8 +935,7 @@ export interface Gridpoint {
           | "periods"
           | "scattered"
           | "slight_chance"
-          | "widespread"
-          | null;
+          | "widespread";
         weather:
           | "blowing_dust"
           | "blowing_sand"
@@ -880,9 +959,8 @@ export interface Gridpoint {
           | "snow_showers"
           | "thunderstorms"
           | "volcanic_ash"
-          | "water_spouts"
-          | null;
-        intensity: "very_light" | "light" | "moderate" | "heavy" | null;
+          | "water_spouts";
+        intensity: "very_light" | "light" | "moderate" | "heavy";
         /** A structured value representing a measurement and its unit of measure. This object is a slightly modified version of the schema.org definition at https://schema.org/QuantitativeValue */
         visibility: QuantitativeValue;
         attributes: (
@@ -972,6 +1050,7 @@ export type GridpointGeoJson = GeoJsonFeature & {
    * * windGust
    * * weather
    * * hazards: Watch and advisory products in effect
+   * * heatRisk
    * * probabilityOfPrecipitation
    * * quantitativePrecipitation
    * * iceAccumulation
@@ -1096,10 +1175,7 @@ export interface GridpointHourlyForecastPeriod {
    * @min 1
    */
   number?: number;
-  /**
-   * A textual identifier for the period. This value will not be present for hourly forecasts.
-   * @example "Tuesday Night"
-   */
+  /** A textual identifier for the period. This value will not be present for hourly forecasts. */
   name?: string;
   /**
    * The starting time that this forecast period is valid for.
@@ -1125,7 +1201,7 @@ export interface GridpointHourlyForecastPeriod {
    */
   temperatureUnit?: "F" | "C";
   /** If not null, indicates a non-diurnal temperature trend for the period (either rising temperature overnight, or falling temperature during the day) */
-  temperatureTrend?: "rising" | "falling" | null;
+  temperatureTrend?: "rising" | "falling";
   /** Probability of precipitation for the period. */
   probabilityOfPrecipitation?: QuantitativeValue;
   /** Dewpoint. Only provided in hourly forecasts. */
@@ -1179,10 +1255,7 @@ export interface Gridpoint12HForecastPeriod {
    * @min 1
    */
   number?: number;
-  /**
-   * A textual identifier for the period. This value will not be present for hourly forecasts.
-   * @example "Tuesday Night"
-   */
+  /** A textual identifier for the period. This value will not be present for hourly forecasts. */
   name?: string;
   /**
    * The starting time that this forecast period is valid for.
@@ -1208,7 +1281,7 @@ export interface Gridpoint12HForecastPeriod {
    */
   temperatureUnit?: "F" | "C";
   /** If not null, indicates a non-diurnal temperature trend for the period (either rising temperature overnight, or falling temperature during the day) */
-  temperatureTrend?: "rising" | "falling" | null;
+  temperatureTrend?: "rising" | "falling";
   /** Probability of precipitation for the period. */
   probabilityOfPrecipitation?: QuantitativeValue;
   /**
@@ -1276,7 +1349,6 @@ export type GridpointHourlyForecastJsonLd = GridpointHourlyForecast & {
 /**
  * A time duration in ISO 8601 format.
  * @pattern ^P(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
- * @example "P2DT12H"
  */
 export type ISO8601Duration = string;
 
@@ -1294,7 +1366,7 @@ export type JsonLdContext = any[] | object;
 
 /** An object representing a decoded METAR phenomenon string. */
 export interface MetarPhenomenon {
-  intensity: "light" | "heavy" | null;
+  intensity: "light" | "heavy";
   modifier:
     | "patches"
     | "blowing"
@@ -1302,8 +1374,7 @@ export interface MetarPhenomenon {
     | "freezing"
     | "shallow"
     | "partial"
-    | "showers"
-    | null;
+    | "showers";
   weather:
     | "fog_mist"
     | "dust_storm"
@@ -1330,6 +1401,41 @@ export interface MetarPhenomenon {
     | "volcanic_ash";
   rawString: string;
   inVicinity?: boolean;
+}
+
+/** Metadata for an NWS Connect document. */
+export interface NWSConnectDocumentMetadata {
+  /** @format uuid */
+  id?: string;
+  /**
+   * The time when the document becomes active. ISO8601 datetime.
+   * @format date-time
+   */
+  startTime?: string;
+  /**
+   * The time when the document becomes inactive. ISO8601 datetime.
+   * @format date-time
+   */
+  endTime?: string;
+  /**
+   * When the document was last updated. ISO8601 datetime.
+   * @format date-time
+   */
+  updateTime?: string;
+  /**
+   * A short title.
+   * @maxLength 50
+   */
+  title?: string;
+  /** A longer description and/or caption. */
+  description?: string;
+  /** An indicator that a weather story should be emphasized. */
+  priority?: boolean;
+  /**
+   * The URL of the media content for the weather story.
+   * @format uri
+   */
+  download?: string;
 }
 
 export type NWSOfficeId =
@@ -1419,6 +1525,8 @@ export type ObservationCollectionGeoJson = GeoJsonFeatureCollection & {
   features?: {
     properties?: Observation;
   }[];
+  /** Links for retrieving more data from paged data sets */
+  pagination?: PaginationInfo;
 };
 
 export interface ObservationCollectionJsonLd {
@@ -1521,6 +1629,8 @@ export interface Office {
   approvedObservationStations?: string[];
 }
 
+export type OfficeBriefing = NWSConnectDocumentMetadata;
+
 export interface OfficeHeadline {
   "@context"?: JsonLdContext;
   /** @format uri */
@@ -1544,6 +1654,28 @@ export interface OfficeHeadlineCollection {
   "@graph": OfficeHeadline[];
 }
 
+export type OfficeWeatherStory = UtilRequiredKeys<
+  NWSConnectDocumentMetadata,
+  | "startTime"
+  | "endTime"
+  | "updateTime"
+  | "title"
+  | "description"
+  | "priority"
+  | "download"
+> & {
+  /** Alternative text description of the content of the image for assistive technology. */
+  altText: string;
+  /**
+   * The order in which a weather story should be displayed. Unique for each object.
+   * @min 1
+   * @max 7
+   */
+  order: number;
+};
+
+export type OfficeWeatherStoryCollection = OfficeWeatherStory[];
+
 /** Links for retrieving more data from paged data sets */
 export interface PaginationInfo {
   /**
@@ -1562,6 +1694,8 @@ export interface Point {
   "@type"?: "wx:Point";
   /** Three-letter identifier for a NWS office. */
   cwa?: NWSForecastOfficeId;
+  /** Whether the specific point is on land or marine */
+  type?: "land" | "marine";
   /** @format uri */
   forecastOffice?: string;
   /** Three-letter identifier for a NWS office. */
@@ -1587,6 +1721,25 @@ export interface Point {
   fireWeatherZone?: string;
   timeZone?: string;
   radarStation?: string;
+  /** An object representing sunrise, sunset, and twilight information for a location. */
+  astronomicalData?: AstronomicalData;
+  /** NOAA Weather Radio metadata for this point */
+  nwr?: {
+    /** Transmitter callsign */
+    transmitter?: string | null;
+    /** The SAME code of this point's county */
+    sameCode?: string;
+    /**
+     * A link to the area NWR broadcast from this transmitter
+     * @format uri
+     */
+    areaBroadcast?: string | null;
+    /**
+     * A link to the local NWR broadcast for this point
+     * @format uri
+     */
+    pointBroadcast?: string | null;
+  };
 }
 
 export type PointGeoJson = GeoJsonFeature & {
@@ -1608,36 +1761,24 @@ export interface ProblemDetail {
    * A URI reference (RFC 3986) that identifies the problem type. This is only an identifier and is not necessarily a resolvable URL.
    * @format uri
    * @default "about:blank"
-   * @example "urn:noaa:nws:api:UnexpectedProblem"
    */
   type: string;
-  /**
-   * A short, human-readable summary of the problem type.
-   * @example "Unexpected Problem"
-   */
+  /** A short, human-readable summary of the problem type. */
   title: string;
   /**
    * The HTTP status code (RFC 7231, Section 6) generated by the origin server for this occurrence of the problem.
    * @min 100
    * @max 999
-   * @example 500
    */
   status: number;
-  /**
-   * A human-readable explanation specific to this occurrence of the problem.
-   * @example "An unexpected problem has occurred."
-   */
+  /** A human-readable explanation specific to this occurrence of the problem. */
   detail: string;
   /**
    * A URI reference (RFC 3986) that identifies the specific occurrence of the problem. This is only an identifier and is not necessarily a resolvable URL.
    * @format uri
-   * @example "urn:noaa:nws:api:request:493c3a1d-f87e-407f-ae2c-24483f5aab63"
    */
   instance: string;
-  /**
-   * A unique identifier for the request, used for NWS debugging purposes. Please include this identifier with any correspondence to help us investigate your issue.
-   * @example "493c3a1d-f87e-407f-ae2c-24483f5aab63"
-   */
+  /** A unique identifier for the request, used for NWS debugging purposes. Please include this identifier with any correspondence to help us investigate your issue. */
   correlationId: string;
   [key: string]: any;
 }
@@ -1826,10 +1967,7 @@ export interface ZoneForecast {
   periods?: {
     /** A sequential identifier number. */
     number: number;
-    /**
-     * A textual description of the period.
-     * @example "This Afternoon"
-     */
+    /** A textual description of the period. */
     name: string;
     /** A detailed textual forecast for the period. */
     detailedForecast: string;

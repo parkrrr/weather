@@ -12,16 +12,19 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup environment
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
           
       - name: Install dependencies
         run: npm install
         
       - name: Generate API spec
         run: npm run generate
+
+      - name: Update mock observations
+        run: npm run update-mocks
         
       - name: Check for changes
         id: changes
@@ -48,8 +51,8 @@ jobs:
           git checkout -b $BRANCH_NAME
           
           # Add and commit changes
-          git add src/weather-api/weather-gov-api.ts
-          git commit -m "Update weather.gov API specification"
+          git add src/weather-api/weather-gov-api.ts src/tests/mockObservations.ts
+          git commit -m "Update weather.gov API specification and mock observations"
           
           # Push branch
           git push origin $BRANCH_NAME
@@ -57,6 +60,7 @@ jobs:
           # Create pull request using GitHub CLI
           gh pr create \
             --title "Update weather.gov API specification" \
+            --draft \
             --body "Automated update of the weather.gov API specification.
 
           This PR was created automatically by the GitHub Actions workflow.
