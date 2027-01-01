@@ -1549,9 +1549,20 @@ export interface ObservationStation {
   name?: string;
   /** @format iana-time-zone-identifier */
   timeZone?: string;
-  /** The data provider for this station. E.g., "ASOS," "MesoWest," etc. */
+  /**
+   * A list of data providers from the MADIS system https://madis.ncep.noaa.gov/ for this station.
+   * Some data providers have sub-providers. In these cases, there will be two entries in this array: one with only the main provider, and one of the form "mainProvider:subProvider".
+   */
+  dataProviders?: string[];
+  /**
+   * Deprecated; see the "dataProviders" property.
+   * @deprecated
+   */
   provider?: string;
-  /** The sub-provider of for this station. E.g., "FAA," "DOT," etc. */
+  /**
+   * Deprecated; see the "dataProviders" property.
+   * @deprecated
+   */
   subProvider?: string;
   /**
    * A link to the NWS public forecast zone containing this station.
